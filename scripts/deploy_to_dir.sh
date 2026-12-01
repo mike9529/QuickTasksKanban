@@ -49,3 +49,9 @@ for f in boards/children.json boards/adults.json boards.json tasks.json; do
 done
 
 echo ">> deploy complete: $DEPLOY (code @ $(git -C "$REPO" log --oneline -1) + live data)"
+# 3) Open code for the webapp user (git archive extracts files owner-only 600,
+#    which locks out the unprivileged webapp daemon -> 403). Code = world-readable;
+#    live data stays 0640 (group webdata private).
+chmod -R o+rX "$DEPLOY" 2>/dev/null || true
+chmod 0640 "$DEPLOY"/boards/*.json "$DEPLOY"/*.json 2>/dev/null || true
+echo "   webapp read access opened (code o+rX, data 0640)"
