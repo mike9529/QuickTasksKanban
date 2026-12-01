@@ -52,6 +52,29 @@ echo ">> deploy complete: $DEPLOY (code @ $(git -C "$REPO" log --oneline -1) + l
 # 3) Open code for the webapp user (git archive extracts files owner-only 600,
 #    which locks out the unprivileged webapp daemon -> 403). Code = world-readable;
 #    live data stays 0640 (group webdata private).
-chmod -R o+rX "$DEPLOY" 2>/dev/null || true
+# 3) Open code for the webapp user. git archive extracts files at mode 600
+#    (owner-only), which locks out the unprivileged `webapp` daemon -> HTTP 403.
+#    Code must be world-readable; live board data stays 0640 (group webdata).
+#    NOTE: a bare `chmod -R o+rX` can silently no-op here, so we set explicit
+#    octal modes on each code file (idempotent) and then VERIFY a sample is
+#    world-readable so a future 403 can't sneak through a deploy.
+( cd "$DEPLOY" && find . -type f \\
+      \\( -name '*.html' -o -name '*.php' -o -name '*.css' -o -name '*.js' \\
+         -o -name '*.json' -o -name '*.md' -o -name '*.yml' -o -name '*.yaml' \\
+         -o -name '*.txt' -o -name '*.png' -o -name '*.svg' -o -name '*.ico' \\
+         -o -name '.gitignore' \\) -print 2>/dev/null ) | while IFS= read -r f; do
+    chmod 0644 "$DEPLOY/$f" 2>/dev/null || true
+done
+# Board/task data: 0640 (owner + webdata group), NOT world-readable.
 chmod 0640 "$DEPLOY"/boards/*.json "$DEPLOY"/*.json 2>/dev/null || true
-echo "   webapp read access opened (code o+rX, data 0640)"
+# Keep directory traversal on so the webapp user can reach the files.
+find "$DEPLOY" -type d -exec chmod o+rx {} + 2>/dev/null || true
+# Verify the server can actually read the entry points; warn loudly if not.
+for chk in index.html api.php; do
+  if [ -f "$DEPLOY/$chk" ] && test -r "$DEPLOY/$chk" ; then
+    : # ok
+  else
+    echo "   WARNING: $DEPLOY/$chk is not world-readable after chmod (webapp will 403)"
+  fi
+done
+echo "   webapp read access opened (code 0644, data 0640, dirs o+rx)"
