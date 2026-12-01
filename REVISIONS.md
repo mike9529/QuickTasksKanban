@@ -3,6 +3,21 @@
 Changelog for the QuickTasks Kanban board. Keep this in sync with `VERSION` and the
 GitHub README "Revisions" section.
 
+## v1.36 — 2026-12-01 (RELEASED on GitHub, tag v1.36)
+Pending column sorts most-recently-entered on top.
+
+### Feature — newest pending task on top
+- **The request:** the Pending column kept its original add-order, so a freshly
+  added task could land below older ones. Michael wanted the most recent entry at
+  the top.
+- **The fix:** in the board render loop, the Pending column is now sorted by
+  `created` desc. Every new task gets a `created` UTC stamp at creation
+  (api.php POST => now_iso), so the newest card always jumps to the top and pushes
+  the rest down.
+- **Future-scheduled Pending tasks** keep their *real* entry time on top; the
+  `canStartOn` gate (above the sort) still hides them until that time arrives.
+- `index.html` only; no data change.
+
 ## v1.35 — 2026-11-25 (DEV, not yet released)
 Gates the drag "scroll back to top" helper to full-browser only, so a phone drag
 isn't yanked to the top.

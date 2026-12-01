@@ -309,6 +309,14 @@
           const ts = (x) => { const t = Date.parse(String(x.completed || x.created || "")); return Number.isNaN(t) ? 0 : t; };
           inStatus.sort((a, b) => ts(b) - ts(a));
         }
+        // Pending column: most-recently-entered on top. Every new task lands in
+        // Pending with a `created` UTC stamp (api.php POST => now_iso), so sort by
+        // `created` desc. A future-scheduled Pending task keeps its real entry time
+        // on top (its canStartOn gate is above, so hidden-until-time still applies).
+        if (s.key === "Pending") {
+          const cts = (x) => { const t = Date.parse(String(x.created || "")); return Number.isNaN(t) ? 0 : t; };
+          inStatus.sort((a, b) => cts(b) - cts(a));
+        }
         const col = document.createElement("section");
         col.className = "column";
         col.dataset.status = s.key;

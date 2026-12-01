@@ -339,6 +339,14 @@ here so it's not lost:
 ## Revisions
 ## Revisions
 
+### v1.36 — 2026-12-01 (RELEASED on GitHub, tag v1.36)
+- **Pending column sorts newest-on-top.** In the board render loop the Pending
+  column is now sorted by `created` descending. Every new task gets a `created`
+  UTC stamp at creation, so a freshly added task always jumps to the top and
+  pushes the rest down. A future-scheduled Pending task keeps its real entry time
+  on top (its `canStartOn` gate still hides it until that time). `index.html` only;
+  no data change.
+
 ### v1.34 — 2026-11-21 (RELEASED on GitHub, tag v1.34)
 - **Bug fix — bonus awards escalate instead of increasing linearly.** The v1.32
   default in `normPrizes()` was `threshold = goal + (i + 1)` — one whole extra point

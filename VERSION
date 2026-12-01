@@ -1,6 +1,16 @@
+QuickTasks — Version 1.36
+Date: 2026-12-01
+Status: SHIPPED to GitHub (tag v1.36). Pending column now sorts most-recently-entered
+        on top: every new task lands in Pending with a `created` UTC stamp (api.php
+        POST => now_iso), so the column is sorted by `created` desc and a task just
+        added always jumps to the top and pushes the rest down. A future-scheduled
+        Pending task keeps its real entry time on top (its canStartOn gate still
+        hides it until that time). index.html only; no data change.
+
+--------------------------------------------------------------------------------
 QuickTasks — Version 1.35
 Date: 2026-11-25
-Status: SHIPPED to GitHub (tag v1.35). Final fix for the iPhone drag-and-drop
+Status: RELEASED on GitHub (tag v1.35). Final fix for the iPhone drag-and-drop
         status change: the "scroll back to the top" helper that fires when a card
         is pulled out of Pending is now gated to full-browser only, so a phone
         drag is no longer yanked to the top (the device's own edge auto-scroll
