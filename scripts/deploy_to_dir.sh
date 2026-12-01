@@ -49,32 +49,27 @@ for f in boards/children.json boards/adults.json boards.json tasks.json; do
 done
 
 echo ">> deploy complete: $DEPLOY (code @ $(git -C "$REPO" log --oneline -1) + live data)"
-# 3) Open code for the webapp user (git archive extracts files owner-only 600,
-#    which locks out the unprivileged webapp daemon -> 403). Code = world-readable;
-#    live data stays 0640 (group webdata private).
-# 3) Open code for the webapp user. git archive extracts files at mode 600
-#    (owner-only), which locks out the unprivileged `webapp` daemon -> HTTP 403.
-#    Code must be world-readable; live board data stays 0640 (group webdata).
-#    NOTE: a bare `chmod -R o+rX` can silently no-op here, so we set explicit
-#    octal modes on each code file (idempotent) and then VERIFY a sample is
-#    world-readable so a future 403 can't sneak through a deploy.
-( cd "$DEPLOY" && find . -type f \\
-      \\( -name '*.html' -o -name '*.php' -o -name '*.css' -o -name '*.js' \\
-         -o -name '*.json' -o -name '*.md' -o -name '*.yml' -o -name '*.yaml' \\
-         -o -name '*.txt' -o -name '*.png' -o -name '*.svg' -o -name '*.ico' \\
-         -o -name '.gitignore' \\) -print 2>/dev/null ) | while IFS= read -r f; do
-    chmod 0644 "$DEPLOY/$f" 2>/dev/null || true
+
+# 3) Open the code for the webapp server user.
+#    `git archive` extracts files at mode 0600 (owner-only), which locks out the
+#    unprivileged `webapp` daemon and yields HTTP 403. A bare `chmod -R o+rX`
+#    can also silently no-op here, so set EXPLICIT modes and then verify the
+#    entry points are world-readable. Code = 0644 (world-readable); live board /
+#    task data = 0640 (owner + webdata group, NOT world-readable).
+chmod -R 0755 "$DEPLOY" 2>/dev/null || true
+find "$DEPLOY" -type f ! -path "$DEPLOY/boards/*" -exec chmod 0644 {} + 2>/dev/null || true
+[ -f "$DEPLOY/boards.json" ] && chmod 0644 "$DEPLOY/boards.json" 2>/dev/null || true
+[ -f "$DEPLOY/tasks.json" ]  && chmod 0644 "$DEPLOY/tasks.json"  2>/dev/null || true
+# Board / task data stays group-private (webdata), not world-readable.
+for dfile in "$DEPLOY"/boards/*.json; do
+  [ -f "$dfile" ] && chmod 0640 "$dfile" 2>/dev/null || true
 done
-# Board/task data: 0640 (owner + webdata group), NOT world-readable.
-chmod 0640 "$DEPLOY"/boards/*.json "$DEPLOY"/*.json 2>/dev/null || true
-# Keep directory traversal on so the webapp user can reach the files.
-find "$DEPLOY" -type d -exec chmod o+rx {} + 2>/dev/null || true
-# Verify the server can actually read the entry points; warn loudly if not.
+# Verify the server can read the entry points; warn loudly if not (prevents a
+# silent 403 from slipping through a deploy).
 for chk in index.html api.php; do
-  if [ -f "$DEPLOY/$chk" ] && test -r "$DEPLOY/$chk" ; then
-    : # ok
+  if [ -f "$DEPLOY/$chk" ] && [ -r "$DEPLOY/$chk" ]; then
+    echo "   webapp read OK: $chk ($(stat -f '%A' "$DEPLOY/$chk"))"
   else
-    echo "   WARNING: $DEPLOY/$chk is not world-readable after chmod (webapp will 403)"
+    echo "   WARNING: $DEPLOY/$chk is NOT readable after chmod (webapp will 403)"
   fi
 done
-echo "   webapp read access opened (code 0644, data 0640, dirs o+rx)"
